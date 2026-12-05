@@ -1,0 +1,170 @@
+// Data shared between the C++ controller and the UI. C++ reaches it with ui->global<AppState>().
+
+export struct MonitorItem {
+    id: string,
+    name: string,
+    details: string,
+    adapter: string,
+    number: string,
+    selected: bool,
+    primary: bool,
+    // position on the desktop, normalised to the bounding box of all displays
+    rx: float,
+    ry: float,
+    rw: float,
+    rh: float,
+}
+
+// A color field of a calibration profile: the text as typed, the parsed color and whether it parsed.
+export struct ColorValue {
+    text: string,
+    value: color,
+    valid: bool,
+}
+
+// One color calibration profile. Decimal fields are kept as typed.
+export struct ProfileItem {
+    id: string,
+    leds: string,
+    leds-valid: bool,
+    white: ColorValue,
+    red: ColorValue,
+    green: ColorValue,
+    blue: ColorValue,
+    cyan: ColorValue,
+    magenta: ColorValue,
+    yellow: ColorValue,
+    saturation-gain: string,
+    saturation-gain-valid: bool,
+    backlight-threshold: int,
+    backlight-colored: bool,
+    turn-on: int,
+    turn-off: int,
+    brightness: int,
+    compensation: int,
+    brightness-gain: string,
+    brightness-gain-valid: bool,
+    temperature: int,
+    gamma-red: string,
+    gamma-red-valid: bool,
+    gamma-green: string,
+    gamma-green-valid: bool,
+    gamma-blue: string,
+    gamma-blue-valid: bool,
+}
+
+// One LED area in the preview overlay, as fractions of the image.
+export struct LedItem {
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    color: color,
+    label: string,
+}
+
+export global AppState {
+    // Navigation (UI only): 0 Home, 1 Output, 2 LED layout, 3 Calibration, 4 Settings
+    in-out property <int> page;
+    in property <string> version;
+
+    // Output: 0 = Hyperion server, 1 = WLED
+    in-out property <int> output-mode;
+
+    // Hyperion server
+    in-out property <string> host;
+    in-out property <int> port: 19400;
+    in-out property <int> priority: 150;
+
+    // WLED
+    in-out property <string> wled-host;
+    in-out property <bool> wled-max-brightness: true;
+    in property <string> wled-device-text: "Enter the address of your WLED device";
+    in property <int> wled-device-state;
+
+    // LED layout (Hyperion's classic layout)
+    in-out property <int> led-top;
+    in-out property <int> led-bottom;
+    in-out property <int> led-left;
+    in-out property <int> led-right;
+    in-out property <int> led-gap-length;
+    in-out property <int> led-gap-position;
+    in-out property <int> led-input-position;
+    in-out property <bool> led-reverse;
+    in-out property <int> led-h-depth: 8;
+    in-out property <int> led-v-depth: 5;
+    in-out property <int> led-overlap;
+    in-out property <int> led-edge-gap;
+    in-out property <int> pt-tl-h;
+    in-out property <int> pt-tl-v;
+    in-out property <int> pt-tr-h: 100;
+    in-out property <int> pt-tr-v;
+    in-out property <int> pt-br-h: 100;
+    in-out property <int> pt-br-v: 100;
+    in-out property <int> pt-bl-h;
+    in-out property <int> pt-bl-v: 100;
+    in-out property <bool> layout-advanced-open;
+    in-out property <bool> layout-numbers: true; // UI only
+    in property <string> layout-summary;
+    in property <bool> layout-mismatch;
+
+    // Calibration
+    in-out property <int> mapping-index;
+    in-out property <int> reduced-index;
+    in-out property <int> accuracy: 2;
+    in property <[ProfileItem]> profiles;
+    in-out property <int> selected-profile; // UI only
+
+    // LED overlay on the preview
+    in property <[LedItem]> led-items;
+    in property <float> preview-aspect: 1.7778;
+    in-out property <bool> show-leds: true;
+    in-out property <bool> led-numbers;
+
+    // Capture and application settings
+    in-out property <int> layout-index;
+    in-out property <int> scale-index: 2;
+    in-out property <float> max-fps: 30;
+    in-out property <bool> black-bars: true;
+    in-out property <bool> capture-on-launch: true;
+    in-out property <bool> launch-with-windows;
+    in-out property <bool> pause-when-locked: true;
+    in-out property <bool> preview-enabled: true;
+
+    // Displays
+    in property <[MonitorItem]> monitors;
+    in property <float> desktop-aspect: 1.78;
+    in property <[string]> scale-options: ["1/2", "1/4", "1/8", "1/16", "1/32"];
+
+    // Status (0 idle, 1 busy, 2 ok, 3 error)
+    in property <bool> capturing;
+    in property <int> capture-state;
+    in property <string> capture-title: "Stopped"; // short form: Stopped, Starting, Streaming, Paused, Error
+    in property <string> capture-text: "Stopped";
+    in property <int> server-state;
+    in property <string> server-text: "Not connected";
+
+    // Preview
+    in property <image> preview-image;
+    in property <bool> preview-available;
+    in property <string> preview-placeholder: "Start capture to see the LED colors sent to WLED";
+    in property <string> stat-output: "—";
+    in property <string> stat-rate: "—";
+    in property <string> stat-time: "—";
+    in property <string> stat-bandwidth: "—";
+
+    callback toggle-capture();
+    callback toggle-monitor(int);
+    callback settings-edited();
+    callback server-edited();
+    callback autostart-toggled();
+    callback preview-toggled();
+    callback output-changed();
+    callback wled-host-edited();
+    callback wled-detect();
+    callback layout-edited();
+    callback calibration-edited();
+    callback profile-field-edited(int, string, string);
+    callback profile-added();
+    callback profile-removed(int);
+}

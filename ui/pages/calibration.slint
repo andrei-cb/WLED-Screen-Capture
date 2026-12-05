@@ -1,0 +1,385 @@
+// Color Inspector tab: processing mode, compact profile pills, 7-swatch color bar,
+// and live-previewed tone/brightness/backlight sliders (double-click to reset).
+
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { AppState, ProfileItem } from "../state.slint";
+import { InspectorScroll, SectionHeader, Group, Row, StackedRow, NumberSpin, StudioSpinBox, StudioTextField, StudioSelect, RangeSlider, TempSlider, ColorSwatchChip, ProfilePill, IconButton, Toggle } from "../controls.slint";
+
+component DecimalEdit inherits StudioTextField {
+    width: 78px;
+    mono: true;
+}
+
+component ProfileEditor inherits Rectangle {
+    in property <ProfileItem> item;
+    in property <bool> shown;
+    callback field(string, string);
+
+    visible: root.shown;
+    height: root.shown ? body.preferred-height : 0px;
+    clip: true;
+
+    body := VerticalLayout {
+        spacing: 6px;
+        alignment: start;
+
+        Group {
+            Row {
+                divider: false;
+                label: "Name";
+                StudioTextField {
+                    width: 184px;
+                    text: root.item.id;
+                    edited(t) => {
+                        root.field("id", t);
+                    }
+                }
+            }
+            Row {
+                label: "LEDs";
+                description: "* or 0-36,76-112";
+                StudioTextField {
+                    width: 184px;
+                    mono: true;
+                    text: root.item.leds;
+                    valid: root.item.leds-valid;
+                    placeholder: "*";
+                    edited(t) => {
+                        root.field("leds", t);
+                    }
+                }
+            }
+        }
+
+        // Compact 7-swatch color calibration bar (click any swatch for HSV + RGB editor)
+        SectionHeader {
+            text: "Color balance";
+        }
+        Group {
+            HorizontalLayout {
+                padding-left: 6px;
+                padding-right: 6px;
+                padding-top: 6px;
+                padding-bottom: 6px;
+                spacing: 2px;
+
+                ColorSwatchChip {
+                    short-label: "W";
+                    full-label: "White";
+                    popup-x: 0px;
+                    value: root.item.white;
+                    edited(t) => { root.field("white", t); }
+                }
+                ColorSwatchChip {
+                    short-label: "R";
+                    full-label: "Red";
+                    popup-x: -32px;
+                    value: root.item.red;
+                    edited(t) => { root.field("red", t); }
+                }
+                ColorSwatchChip {
+                    short-label: "G";
+                    full-label: "Green";
+                    popup-x: -64px;
+                    value: root.item.green;
+                    edited(t) => { root.field("green", t); }
+                }
+                ColorSwatchChip {
+                    short-label: "B";
+                    full-label: "Blue";
+                    popup-x: -96px;
+                    value: root.item.blue;
+                    edited(t) => { root.field("blue", t); }
+                }
+                ColorSwatchChip {
+                    short-label: "C";
+                    full-label: "Cyan";
+                    popup-x: -128px;
+                    value: root.item.cyan;
+                    edited(t) => { root.field("cyan", t); }
+                }
+                ColorSwatchChip {
+                    short-label: "M";
+                    full-label: "Magenta";
+                    popup-x: -160px;
+                    value: root.item.magenta;
+                    edited(t) => { root.field("magenta", t); }
+                }
+                ColorSwatchChip {
+                    short-label: "Y";
+                    full-label: "Yellow";
+                    popup-x: -188px;
+                    value: root.item.yellow;
+                    edited(t) => { root.field("yellow", t); }
+                }
+            }
+        }
+
+        SectionHeader {
+            text: "Brightness & tone";
+        }
+        Group {
+            StackedRow {
+                divider: false;
+                label: "Brightness";
+                value-text: root.item.brightness + "%";
+                RangeSlider {
+                    minimum: 0;
+                    maximum: 100;
+                    has-default: true;
+                    default-value: 100;
+                    value: root.item.brightness;
+                    changed(v) => {
+                        root.field("brightness", "\{Math.round(v)}");
+                    }
+                }
+            }
+            StackedRow {
+                label: "Compensation";
+                value-text: root.item.compensation + "%";
+                RangeSlider {
+                    minimum: 0;
+                    maximum: 100;
+                    has-default: true;
+                    default-value: 0;
+                    value: root.item.compensation;
+                    changed(v) => {
+                        root.field("compensation", "\{Math.round(v)}");
+                    }
+                }
+            }
+            Row {
+                label: "Brightness gain";
+                description: "0.1 – 10";
+                DecimalEdit {
+                    text: root.item.brightness-gain;
+                    valid: root.item.brightness-gain-valid;
+                    edited(t) => {
+                        root.field("brightness-gain", t);
+                    }
+                }
+            }
+            Row {
+                label: "Saturation gain";
+                description: "0 – 10";
+                DecimalEdit {
+                    text: root.item.saturation-gain;
+                    valid: root.item.saturation-gain-valid;
+                    edited(t) => {
+                        root.field("saturation-gain", t);
+                    }
+                }
+            }
+            StackedRow {
+                label: "Temperature";
+                value-text: root.item.temperature + " K";
+                HorizontalLayout {
+                    spacing: 8px;
+                    TempSlider {
+                        horizontal-stretch: 1;
+                        value: root.item.temperature;
+                        changed(v) => {
+                            root.field("temperature", "\{Math.round(v)}");
+                        }
+                    }
+                    StudioSpinBox {
+                        width: 96px;
+                        minimum: 1000;
+                        maximum: 40000;
+                        step: 100;
+                        value: root.item.temperature;
+                        edited(v) => {
+                            root.field("temperature", "\{v}");
+                        }
+                    }
+                }
+            }
+            StackedRow {
+                label: "Gamma";
+                HorizontalLayout {
+                    spacing: 6px;
+                    StudioTextField {
+                        horizontal-stretch: 1;
+                        mono: true;
+                        prefix: "R";
+                        prefix-color: #f87171;
+                        text: root.item.gamma-red;
+                        valid: root.item.gamma-red-valid;
+                        edited(t) => { root.field("gamma-red", t); }
+                    }
+                    StudioTextField {
+                        horizontal-stretch: 1;
+                        mono: true;
+                        prefix: "G";
+                        prefix-color: #4ade80;
+                        text: root.item.gamma-green;
+                        valid: root.item.gamma-green-valid;
+                        edited(t) => { root.field("gamma-green", t); }
+                    }
+                    StudioTextField {
+                        horizontal-stretch: 1;
+                        mono: true;
+                        prefix: "B";
+                        prefix-color: #60a5fa;
+                        text: root.item.gamma-blue;
+                        valid: root.item.gamma-blue-valid;
+                        edited(t) => { root.field("gamma-blue", t); }
+                    }
+                }
+            }
+        }
+
+        SectionHeader {
+            text: "Backlight";
+        }
+        Group {
+            StackedRow {
+                divider: false;
+                label: "Minimum brightness";
+                value-text: root.item.backlight-threshold + "%";
+                RangeSlider {
+                    minimum: 0;
+                    maximum: 100;
+                    has-default: true;
+                    default-value: 0;
+                    value: root.item.backlight-threshold;
+                    changed(v) => {
+                        root.field("backlight-threshold", "\{Math.round(v)}");
+                    }
+                }
+            }
+            Row {
+                label: "Colored backlight";
+                description: "Keep picture hue in backlight";
+                Toggle {
+                    checked: root.item.backlight-colored;
+                    toggled => {
+                        root.field("backlight-colored", self.checked ? "1" : "0");
+                    }
+                }
+            }
+            StackedRow {
+                label: "Turn-on threshold";
+                value-text: "\{root.item.turn-on}";
+                RangeSlider {
+                    minimum: 0;
+                    maximum: 255;
+                    has-default: true;
+                    default-value: 0;
+                    value: root.item.turn-on;
+                    changed(v) => {
+                        root.field("turn-on", "\{Math.round(v)}");
+                    }
+                }
+            }
+            StackedRow {
+                label: "Turn-off threshold";
+                value-text: "\{root.item.turn-off}";
+                RangeSlider {
+                    minimum: 0;
+                    maximum: 255;
+                    has-default: true;
+                    default-value: 0;
+                    value: root.item.turn-off;
+                    changed(v) => {
+                        root.field("turn-off", "\{Math.round(v)}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component CalibrationPanel inherits Rectangle {
+    property <int> selected: max(0, min(AppState.selected-profile, AppState.profiles.length - 1));
+
+    InspectorScroll {
+        width: parent.width;
+        height: parent.height;
+
+        SectionHeader {
+            text: "Processing";
+            first: true;
+        }
+        Group {
+            Row {
+                divider: false;
+                label: "Area assignment";
+                StudioSelect {
+                    width: 184px;
+                    model: ["Mean – per LED", "Mean squared – per LED", "Mean – all LEDs",
+                        "Dominant – per LED", "Dominant – all LEDs", "Dominant adv. – per LED",
+                        "Dominant adv. – all LEDs"];
+                    current-index <=> AppState.mapping-index;
+                    selected => {
+                        AppState.calibration-edited();
+                    }
+                }
+            }
+            if AppState.mapping-index >= 5: Row {
+                label: "Accuracy";
+                description: "Color clusters";
+                NumberSpin {
+                    minimum: 1;
+                    maximum: 4;
+                    value <=> AppState.accuracy;
+                    edited => {
+                        AppState.calibration-edited();
+                    }
+                }
+            }
+            Row {
+                label: "Reduced processing";
+                StudioSelect {
+                    width: 140px;
+                    model: ["Disabled", "Low", "Medium", "High"];
+                    current-index <=> AppState.reduced-index;
+                    selected => {
+                        AppState.calibration-edited();
+                    }
+                }
+            }
+        }
+
+        // Profile pill switcher + add / delete (no nested sidebar!)
+        SectionHeader {
+            text: "Profiles";
+            IconButton {
+                icon: Icons.add;
+                clicked => {
+                    AppState.profile-added();
+                    AppState.selected-profile = AppState.profiles.length - 1;
+                }
+            }
+            IconButton {
+                icon: Icons.delete;
+                danger: true;
+                enabled: AppState.profiles.length > 1;
+                clicked => {
+                    AppState.profile-removed(root.selected);
+                }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 6px;
+            alignment: start;
+            for p[i] in AppState.profiles: ProfilePill {
+                label: p.id != "" ? p.id : "Unnamed";
+                selected: i == root.selected;
+                clicked => {
+                    AppState.selected-profile = i;
+                }
+            }
+        }
+
+        for p[i] in AppState.profiles: ProfileEditor {
+            item: p;
+            shown: i == root.selected;
+            field(name, value) => {
+                AppState.profile-field-edited(i, name, value);
+            }
+        }
+    }
+}

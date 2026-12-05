@@ -1,0 +1,111 @@
+// Centered modal overlay for Windows & application preferences (opened from top bar gear).
+
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { AppState } from "../state.slint";
+import { SectionHeader, Group, Row, Toggle, PillButton } from "../controls.slint";
+
+export component SettingsOverlay inherits Rectangle {
+    callback close();
+    background: #00000099;
+
+    // Click backdrop to dismiss
+    TouchArea {
+        clicked => {
+            root.close();
+        }
+    }
+
+    Rectangle {
+        width: min(440px, parent.width - 48px);
+        height: content.preferred-height;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        background: Theme.chrome;
+        border-radius: Theme.card-radius + 2px;
+        border-width: 1px;
+        border-color: Theme.card-border-strong;
+        drop-shadow-blur: 36px;
+        drop-shadow-offset-y: 12px;
+        drop-shadow-color: #000000cc;
+
+        // Swallow clicks inside the modal
+        TouchArea {}
+
+        content := VerticalLayout {
+            padding: 18px;
+            spacing: 8px;
+
+            HorizontalLayout {
+                padding-bottom: 4px;
+                Text {
+                    horizontal-stretch: 1;
+                    text: "Application settings";
+                    color: Theme.text;
+                    font-family: Theme.display-font;
+                    font-size: 16px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+                PillButton {
+                    text: "Done";
+                    kind: 1;
+                    clicked => {
+                        root.close();
+                    }
+                }
+            }
+
+            SectionHeader {
+                text: "Behavior";
+                first: true;
+            }
+            Group {
+                Row {
+                    divider: false;
+                    label: "Start capture on launch";
+                    Toggle {
+                        checked <=> AppState.capture-on-launch;
+                        toggled => {
+                            AppState.settings-edited();
+                        }
+                    }
+                }
+                Row {
+                    label: "Launch with Windows";
+                    description: "Starts minimized to the notification area";
+                    Toggle {
+                        checked <=> AppState.launch-with-windows;
+                        toggled => {
+                            AppState.autostart-toggled();
+                        }
+                    }
+                }
+                Row {
+                    label: "Pause while locked";
+                    description: "Releases LEDs while workstation is locked";
+                    Toggle {
+                        checked <=> AppState.pause-when-locked;
+                        toggled => {
+                            AppState.settings-edited();
+                        }
+                    }
+                }
+            }
+
+            SectionHeader {
+                text: "About";
+            }
+            Group {
+                Row {
+                    divider: false;
+                    has-icon: true;
+                    icon: Icons.app;
+                    icon-tint: transparent;
+                    label: "WLED Screen Capture";
+                    description: "Version " + AppState.version;
+                }
+            }
+        }
+    }
+}

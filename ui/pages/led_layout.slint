@@ -1,0 +1,277 @@
+// LED Layout Inspector tab: compact 4-side frame editor + wiring + advanced geometry.
+// Updates the main Live Stage on the left in real time.
+
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { AppState } from "../state.slint";
+import { InspectorScroll, SectionHeader, Group, Row, Expander, InfoBar, NumberSpin, StudioSpinBox, Toggle, Icon } from "../controls.slint";
+
+component CornerRow inherits Row {
+    in-out property <int> h;
+    in-out property <int> v;
+    callback edited();
+    indent: true;
+    description: "H, V (%)";
+    StudioSpinBox {
+        width: 82px;
+        minimum: 0;
+        maximum: 100;
+        value <=> root.h;
+        edited => {
+            root.edited();
+        }
+    }
+    StudioSpinBox {
+        width: 82px;
+        minimum: 0;
+        maximum: 100;
+        value <=> root.v;
+        edited => {
+            root.edited();
+        }
+    }
+}
+
+component SideSpin inherits VerticalLayout {
+    in property <string> label;
+    in-out property <int> value;
+    callback edited();
+    alignment: center;
+    spacing: 4px;
+    Text {
+        text: root.label;
+        color: Theme.text-tertiary;
+        font-size: 11px;
+        font-weight: 600;
+        horizontal-alignment: center;
+    }
+    HorizontalLayout {
+        alignment: center;
+        StudioSpinBox {
+            width: 96px;
+            minimum: 0;
+            maximum: 1000;
+            value <=> root.value;
+            edited => {
+                root.edited();
+            }
+        }
+    }
+}
+
+component PercentRow inherits Row {
+    in-out property <int> value;
+    in property <int> minimum: 0;
+    callback edited();
+    indent: true;
+    NumberSpin {
+        unit: "%";
+        minimum: root.minimum;
+        maximum: 100;
+        value <=> root.value;
+        edited => {
+            root.edited();
+        }
+    }
+}
+
+export component LedLayoutPanel inherits Rectangle {
+    InspectorScroll {
+        width: parent.width;
+        height: parent.height;
+
+        SectionHeader {
+            text: "LEDs per side";
+            first: true;
+        }
+        // Compact schematic arrangement of the 4 edge counters
+        Group {
+            VerticalLayout {
+                padding: 14px;
+                spacing: 10px;
+
+                HorizontalLayout {
+                    alignment: center;
+                    SideSpin {
+                        label: "Top";
+                        value <=> AppState.led-top;
+                        edited => {
+                            AppState.layout-edited();
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    SideSpin {
+                        label: "Left";
+                        value <=> AppState.led-left;
+                        edited => {
+                            AppState.layout-edited();
+                        }
+                    }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        height: 54px;
+                        border-radius: Theme.control-radius;
+                        background: Theme.sunken;
+                        border-width: 1px;
+                        border-color: Theme.card-border;
+                        Icon {
+                            source: Icons.monitor;
+                            width: 18px;
+                            height: 18px;
+                            tint: Theme.text-tertiary;
+                        }
+                    }
+                    SideSpin {
+                        label: "Right";
+                        value <=> AppState.led-right;
+                        edited => {
+                            AppState.layout-edited();
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    alignment: center;
+                    SideSpin {
+                        label: "Bottom";
+                        value <=> AppState.led-bottom;
+                        edited => {
+                            AppState.layout-edited();
+                        }
+                    }
+                }
+            }
+        }
+
+        InfoBar {
+            severity: AppState.layout-mismatch ? 2 : 1;
+            message: AppState.layout-summary;
+        }
+
+        SectionHeader {
+            text: "Wiring";
+        }
+        Group {
+            Row {
+                divider: false;
+                label: "Input position";
+                description: "Strip start index (white border)";
+                NumberSpin {
+                    minimum: -4000;
+                    maximum: 4000;
+                    value <=> AppState.led-input-position;
+                    edited => {
+                        AppState.layout-edited();
+                    }
+                }
+            }
+            Row {
+                label: "Reverse direction";
+                description: "Counter-clockwise";
+                Toggle {
+                    checked <=> AppState.led-reverse;
+                    toggled => {
+                        AppState.layout-edited();
+                    }
+                }
+            }
+            Row {
+                label: "Gap length";
+                description: "Omitted LEDs";
+                NumberSpin {
+                    unit: "LEDs";
+                    maximum: 4000;
+                    value <=> AppState.led-gap-length;
+                    edited => {
+                        AppState.layout-edited();
+                    }
+                }
+            }
+            Row {
+                label: "Gap position";
+                description: "First LED of gap";
+                NumberSpin {
+                    maximum: 4000;
+                    value <=> AppState.led-gap-position;
+                    edited => {
+                        AppState.layout-edited();
+                    }
+                }
+            }
+        }
+
+        SectionHeader {
+            text: "Geometry";
+        }
+        Expander {
+            label: "Advanced geometry";
+            description: "Depth, overlap, edge gap, corners";
+            open <=> AppState.layout-advanced-open;
+            PercentRow {
+                label: "Horizontal depth";
+                minimum: 1;
+                value <=> AppState.led-h-depth;
+                edited => {
+                    AppState.layout-edited();
+                }
+            }
+            PercentRow {
+                label: "Vertical depth";
+                minimum: 1;
+                value <=> AppState.led-v-depth;
+                edited => {
+                    AppState.layout-edited();
+                }
+            }
+            PercentRow {
+                label: "Overlap";
+                value <=> AppState.led-overlap;
+                edited => {
+                    AppState.layout-edited();
+                }
+            }
+            PercentRow {
+                label: "Edge gap";
+                value <=> AppState.led-edge-gap;
+                edited => {
+                    AppState.layout-edited();
+                }
+            }
+            CornerRow {
+                label: "Top left";
+                h <=> AppState.pt-tl-h;
+                v <=> AppState.pt-tl-v;
+                edited => {
+                    AppState.layout-edited();
+                }
+            }
+            CornerRow {
+                label: "Top right";
+                h <=> AppState.pt-tr-h;
+                v <=> AppState.pt-tr-v;
+                edited => {
+                    AppState.layout-edited();
+                }
+            }
+            CornerRow {
+                label: "Bottom right";
+                h <=> AppState.pt-br-h;
+                v <=> AppState.pt-br-v;
+                edited => {
+                    AppState.layout-edited();
+                }
+            }
+            CornerRow {
+                label: "Bottom left";
+                h <=> AppState.pt-bl-h;
+                v <=> AppState.pt-bl-v;
+                edited => {
+                    AppState.layout-edited();
+                }
+            }
+        }
+    }
+}

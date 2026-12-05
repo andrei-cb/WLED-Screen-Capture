@@ -1,0 +1,154 @@
+// Output Inspector tab: Hyperion vs. WLED mode switcher and connection settings.
+
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { AppState } from "../state.slint";
+import { InspectorScroll, SectionHeader, Group, Row, StackedRow, StatusDot, ChoiceCard, PillButton, Toggle, StudioTextField, StudioSpinBox } from "../controls.slint";
+
+export component OutputPanel inherits Rectangle {
+    InspectorScroll {
+        width: parent.width;
+        height: parent.height;
+
+        SectionHeader {
+            text: "Target";
+            first: true;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            ChoiceCard {
+                horizontal-stretch: 1;
+                icon: Icons.server;
+                title: "Hyperion";
+                description: "Stream frames via FlatBuffers";
+                selected: AppState.output-mode == 0;
+                clicked => {
+                    if (AppState.output-mode != 0) {
+                        AppState.output-mode = 0;
+                        AppState.output-changed();
+                    }
+                }
+            }
+            ChoiceCard {
+                horizontal-stretch: 1;
+                icon: Icons.strip;
+                title: "WLED";
+                description: "Compute LEDs here, send via DDP";
+                selected: AppState.output-mode == 1;
+                clicked => {
+                    if (AppState.output-mode != 1) {
+                        AppState.output-mode = 1;
+                        AppState.output-changed();
+                    }
+                }
+            }
+        }
+
+        if AppState.output-mode == 1: SectionHeader {
+            text: "WLED device";
+        }
+        if AppState.output-mode == 1: Group {
+            StackedRow {
+                divider: false;
+                label: "Address";
+                description: "IP address or hostname of the WLED controller";
+                HorizontalLayout {
+                    spacing: 6px;
+                    StudioTextField {
+                        horizontal-stretch: 1;
+                        mono: true;
+                        text <=> AppState.wled-host;
+                        placeholder: "192.168.1.40";
+                        edited => {
+                            AppState.wled-host-edited();
+                        }
+                    }
+                    PillButton {
+                        text: "Detect";
+                        has-icon: true;
+                        icon: Icons.refresh;
+                        clicked => {
+                            AppState.wled-detect();
+                        }
+                    }
+                }
+            }
+            Row {
+                label: "Status";
+                HorizontalLayout {
+                    spacing: 7px;
+                    VerticalLayout {
+                        alignment: center;
+                        StatusDot {
+                            state: AppState.wled-device-state;
+                        }
+                    }
+                    Text {
+                        max-width: 240px;
+                        text: AppState.wled-device-text;
+                        color: Theme.text-secondary;
+                        font-size: 12px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+            }
+            Row {
+                label: "Full brightness";
+                description: "Set 100% while capturing, then restore";
+                Toggle {
+                    checked <=> AppState.wled-max-brightness;
+                    toggled => {
+                        AppState.server-edited();
+                    }
+                }
+            }
+        }
+
+        if AppState.output-mode == 0: SectionHeader {
+            text: "Hyperion server";
+        }
+        if AppState.output-mode == 0: Group {
+            Row {
+                divider: false;
+                label: "Host";
+                description: "IP or hostname";
+                StudioTextField {
+                    width: 176px;
+                    mono: true;
+                    text <=> AppState.host;
+                    placeholder: "192.168.1.20";
+                    edited => {
+                        AppState.server-edited();
+                    }
+                }
+            }
+            Row {
+                label: "Port";
+                description: "FlatBuffers port";
+                StudioSpinBox {
+                    width: 112px;
+                    minimum: 1;
+                    maximum: 65535;
+                    value <=> AppState.port;
+                    edited => {
+                        AppState.server-edited();
+                    }
+                }
+            }
+            Row {
+                label: "Priority";
+                description: "100 – 199 (lower wins)";
+                StudioSpinBox {
+                    width: 112px;
+                    minimum: 100;
+                    maximum: 199;
+                    value <=> AppState.priority;
+                    edited => {
+                        AppState.server-edited();
+                    }
+                }
+            }
+        }
+    }
+}

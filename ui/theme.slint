@@ -1,0 +1,76 @@
+// Achromatic Monochrome Studio palette.
+// Pure neutral graphite surfaces and crisp white primary controls keep UI chrome
+// colorless so the live screen preview and RGB LEDs remain the visual focus.
+
+export global Theme {
+    // Surfaces
+    out property <color> window: #0d0e10;            // live stage canvas
+    out property <color> chrome: #131417;            // top bar & right inspector
+    out property <color> nav: #131417;
+    out property <color> nav-border: #ffffff0e;
+    out property <color> layer: #0d0e10;
+    out property <color> layer-border: #ffffff0a;
+    out property <color> card: #181a1e;              // inspector cards
+    out property <color> card-hover: #1f2228;        // hover / popovers / modals
+    out property <color> card-border: #ffffff0f;
+    out property <color> card-border-strong: #ffffff1b;
+    out property <color> divider: #ffffff0b;
+    out property <color> sunken: #090a0c;            // inputs, segmented tracks, screen well
+    out property <color> subtle-hover: #ffffff09;
+    out property <color> subtle-selected: #ffffff12;
+    out property <color> subtle-selected-hover: #ffffff19;
+    out property <color> control: #22252b;           // neutral buttons, steppers, active tabs
+    out property <color> control-hover: #2b2f37;
+    out property <color> control-pressed: #1a1d22;
+    out property <color> control-stroke: #ffffff24;
+    out property <color> focus-ring: #ffffff70;
+
+    // Text
+    out property <color> text: #f1f3f5;
+    out property <color> text-secondary: #9ca3af;
+    out property <color> text-tertiary: #68707d;
+    out property <color> text-disabled: #444a54;
+
+    // Accent (achromatic crisp white — zero tint clash with live RGB lighting)
+    out property <color> accent: #f1f3f5;
+    out property <color> accent-hover: #ffffff;
+    out property <color> accent-pressed: #d5dae0;
+    out property <color> on-accent: #0c0d0f;
+    out property <color> accent-soft: #ffffff16;
+    out property <color> accent-border: #ffffff36;
+
+    // Semantic status colors (reserved for live status dots, warnings, errors)
+    out property <color> success: #34d399;
+    out property <color> caution: #fbbf24;
+    out property <color> critical: #f87171;
+    out property <color> neutral: #555c68;
+    out property <color> success-background: #34d39914;
+    out property <color> caution-background: #fbbf2414;
+    out property <color> critical-background: #f8717118;
+    out property <color> critical-hover: #f8717126;
+    out property <color> critical-border: #f8717142;
+    out property <color> info-background: #181a1e;
+
+    // Typography
+    out property <string> display-font: "Segoe UI Variable Display";
+    out property <string> mono-font: "Consolas";
+    out property <length> headline-size: 20px;
+    out property <length> title-size: 18px;
+    out property <length> stat-size: 14px;
+    out property <length> subtitle-size: 14px;
+    out property <length> body-size: 13px;
+    out property <length> caption-size: 11.5px;
+    out property <length> mono-size: 12px;
+
+    // Unified geometry
+    out property <length> card-radius: 8px;
+    out property <length> control-radius: 6px;
+
+    // 0 idle, 1 busy, 2 ok, 3 error
+    public pure function state-color(state: int) -> color {
+        if (state == 1) { return caution; }
+        if (state == 2) { return success; }
+        if (state == 3) { return critical; }
+        return neutral;
+    }
+}

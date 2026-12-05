@@ -1,0 +1,83 @@
+// Capture Inspector tab: display checklist + capture pipeline settings.
+
+import { AppState } from "../state.slint";
+import { InspectorScroll, SectionHeader, Group, Row, StackedRow, Toggle, RangeSlider, StudioSelect, DisplayRow } from "../controls.slint";
+
+export component CapturePanel inherits Rectangle {
+    InspectorScroll {
+        width: parent.width;
+        height: parent.height;
+
+        SectionHeader {
+            text: "Displays";
+            first: true;
+        }
+        Group {
+            VerticalLayout {
+                padding: 4px;
+                for m[i] in AppState.monitors: DisplayRow {
+                    item: m;
+                    divider: i > 0;
+                    clicked => {
+                        AppState.toggle-monitor(i);
+                    }
+                }
+            }
+        }
+
+        SectionHeader {
+            text: "Capture pipeline";
+        }
+        Group {
+            Row {
+                divider: false;
+                label: "Arrangement";
+                StudioSelect {
+                    width: 178px;
+                    model: ["Side by side", "Stacked", "As arranged in Windows"];
+                    current-index <=> AppState.layout-index;
+                    selected => {
+                        AppState.settings-edited();
+                    }
+                }
+            }
+            Row {
+                label: "Downscale";
+                description: "GPU scale before readback";
+                StudioSelect {
+                    width: 178px;
+                    model: AppState.scale-options;
+                    current-index <=> AppState.scale-index;
+                    selected => {
+                        AppState.settings-edited();
+                    }
+                }
+            }
+            StackedRow {
+                label: "Maximum frame rate";
+                value-text: Math.round(AppState.max-fps) + " fps";
+                value-size: 14px;
+                RangeSlider {
+                    minimum: 5;
+                    maximum: 144;
+                    has-default: true;
+                    default-value: 60;
+                    value <=> AppState.max-fps;
+                    changed => {
+                        AppState.settings-edited();
+                    }
+                }
+            }
+            Row {
+                label: "Remove black bars";
+                description: "Crop letterbox and pillarbox bars";
+                Toggle {
+                    checked <=> AppState.black-bars;
+                    toggled => {
+                        AppState.settings-edited();
+                    }
+                }
+            }
+        }
+    }
+}

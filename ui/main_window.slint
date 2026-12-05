@@ -1,0 +1,413 @@
+// Studio Workbench shell:
+// - 48px top command bar (brand, live status badge, Start/Stop action, Settings gear)
+// - Left: persistent Live Stage (matte bezel preview + overlay controls + telemetry strip)
+// - Right: 400px tabbed Inspector (Capture, Output, LEDs, Color)
+// - Modal overlay for App Settings
+
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { AppState, MonitorItem, ColorValue, ProfileItem, LedItem } from "state.slint";
+import { StatusDot, PillButton, IconButton, InspectorTab, ToggleChip, LedCanvas, TelemetryCell } from "controls.slint";
+import { CapturePanel } from "pages/home.slint";
+import { OutputPanel } from "pages/output.slint";
+import { LedLayoutPanel } from "pages/led_layout.slint";
+import { CalibrationPanel } from "pages/calibration.slint";
+import { SettingsOverlay } from "pages/settings.slint";
+
+export { AppState, MonitorItem, ColorValue, ProfileItem, LedItem }
+
+export component MainWindow inherits Window {
+    title: "WLED Screen Capture";
+    icon: @image-url("../resources/app.png");
+    background: Theme.window;
+    preferred-width: root.fit-width;
+    preferred-height: root.fit-height;
+    min-width: 880px;
+    min-height: 580px;
+    default-font-family: "Segoe UI Variable Text";
+    default-font-size: 13px;
+
+    // C++ opens the window at this size, shrunk to the screen's work area when it doesn't fit.
+    out property <length> fit-width: 1080px;
+    out property <length> fit-height: 700px;
+
+    property <bool> settings-open: false;
+    property <bool> real-scale: false;
+    property <int> active-tab: AppState.output-mode == 0 && (AppState.page == 2 || AppState.page == 3) ? 0
+                             : AppState.page >= 4 ? 0 : AppState.page;
+
+    VerticalLayout {
+        // ── Top Command Bar (48px) ───────────────────────────────────────────
+        Rectangle {
+            height: 48px;
+            background: Theme.chrome;
+
+            HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 14px;
+                spacing: 12px;
+
+                // Brand lockup
+                HorizontalLayout {
+                    spacing: 9px;
+                    VerticalLayout {
+                        alignment: center;
+                        Image {
+                            source: Icons.app;
+                            width: 20px;
+                            height: 20px;
+                        }
+                    }
+                    Text {
+                        text: "WLED Screen Capture";
+                        color: Theme.text;
+                        font-family: Theme.display-font;
+                        font-size: 14px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+                }
+
+                // Subtle vertical divider
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 1px;
+                        height: 18px;
+                        background: Theme.card-border-strong;
+                    }
+                }
+
+                // Live connection & state pill
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        height: 28px;
+                        border-radius: Theme.control-radius;
+                        background: Theme.sunken;
+                        border-width: 1px;
+                        border-color: AppState.capturing && AppState.server-state == 3 ? Theme.critical-border : Theme.card-border;
+
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 11px;
+                            spacing: 8px;
+                            VerticalLayout {
+                                alignment: center;
+                                StatusDot {
+                                    state: AppState.capture-state;
+                                }
+                            }
+                            Text {
+                                text: AppState.capture-title;
+                                color: Theme.text;
+                                font-size: 12px;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                            }
+                            Text {
+                                text: "·";
+                                color: Theme.text-tertiary;
+                                font-size: 12px;
+                                vertical-alignment: center;
+                            }
+                            Text {
+                                max-width: 260px;
+                                text: (AppState.output-mode == 1 ? "WLED " : "Hyperion ")
+                                    + (AppState.capturing ? AppState.server-text
+                                       : AppState.output-mode == 1 ? (AppState.wled-host != "" ? AppState.wled-host : "not set")
+                                       : (AppState.host != "" ? AppState.host : "not set"));
+                                color: AppState.capturing && AppState.server-state == 3 ? Theme.critical : Theme.text-secondary;
+                                font-family: Theme.mono-font;
+                                font-size: 11.5px;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    horizontal-stretch: 1;
+                }
+
+                // Primary Capture CTA + Settings Gear
+                VerticalLayout {
+                    alignment: center;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        PillButton {
+                            text: AppState.capturing ? "Stop" : "Start capture";
+                            has-icon: true;
+                            icon: AppState.capturing ? Icons.stop : Icons.play;
+                            kind: AppState.capturing ? 3 : 0;
+                            clicked => {
+                                AppState.toggle-capture();
+                            }
+                        }
+                        IconButton {
+                            icon: Icons.settings;
+                            active: root.settings-open;
+                            clicked => {
+                                root.settings-open = !root.settings-open;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Bottom hairline
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                background: Theme.nav-border;
+            }
+        }
+
+        // ── Split Workbench Body ─────────────────────────────────────────────
+        HorizontalLayout {
+            vertical-stretch: 1;
+
+            // Left: Persistent Live Stage
+            Rectangle {
+                horizontal-stretch: 1;
+                background: Theme.window;
+
+                VerticalLayout {
+                    // Stage overlay toolbar
+                    HorizontalLayout {
+                        padding-left: 20px;
+                        padding-right: 20px;
+                        padding-top: 12px;
+                        padding-bottom: 4px;
+                        spacing: 10px;
+
+                        Text {
+                            horizontal-stretch: 1;
+                            text: root.active-tab == 2 ? "LED frame preview" : "Live stage";
+                            color: Theme.text-secondary;
+                            font-size: 12px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                        }
+
+                        // Compact sunken view-controls pill bar
+                        Rectangle {
+                            height: 32px;
+                            border-radius: Theme.control-radius;
+                            background: Theme.sunken;
+                            border-width: 1px;
+                            border-color: Theme.card-border;
+
+                            HorizontalLayout {
+                                padding: 3px;
+                                spacing: 2px;
+
+                                ToggleChip {
+                                    icon: Icons.monitor;
+                                    text: "Real scale";
+                                    checked <=> root.real-scale;
+                                }
+                                if AppState.output-mode == 1: ToggleChip {
+                                    icon: Icons.layout;
+                                    text: "LEDs";
+                                    checked: root.active-tab == 2 ? true : AppState.show-leds;
+                                    enabled: root.active-tab != 2;
+                                    toggled => {
+                                        AppState.show-leds = self.checked;
+                                        AppState.settings-edited();
+                                    }
+                                }
+                                if AppState.output-mode == 1: ToggleChip {
+                                    icon: Icons.numbers;
+                                    text: "Numbers";
+                                    enabled: root.active-tab == 2 || AppState.show-leds;
+                                    checked: root.active-tab == 2 ? AppState.layout-numbers : AppState.led-numbers;
+                                    toggled => {
+                                        if (root.active-tab == 2) {
+                                            AppState.layout-numbers = self.checked;
+                                        } else {
+                                            AppState.led-numbers = self.checked;
+                                            AppState.settings-edited();
+                                        }
+                                    }
+                                }
+                                ToggleChip {
+                                    icon: Icons.eye;
+                                    text: "Live";
+                                    checked <=> AppState.preview-enabled;
+                                    toggled => {
+                                        AppState.preview-toggled();
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Hero Preview Bezel (16:9 by default; toggles to selected displays + arrangement aspect)
+                    LedCanvas {
+                        vertical-stretch: 1;
+                        image: AppState.preview-image;
+                        image-visible: AppState.preview-available && AppState.preview-enabled;
+                        aspect: root.real-scale ? AppState.preview-aspect : 1.7778;
+                        leds: AppState.led-items;
+                        show-leds: AppState.output-mode == 1 && (root.active-tab == 2 || AppState.show-leds);
+                        numbers: root.active-tab == 2 ? AppState.layout-numbers : AppState.led-numbers;
+                        show-frame: AppState.output-mode == 1;
+                        placeholder: AppState.preview-enabled ? AppState.preview-placeholder : "Live preview is paused";
+                    }
+
+                    // Docked Telemetry Strip (always anchored — never jumps)
+                    Rectangle {
+                        height: 52px;
+                        background: Theme.chrome;
+
+                        Rectangle {
+                            y: 0;
+                            height: 1px;
+                            background: Theme.nav-border;
+                        }
+                        HorizontalLayout {
+                            padding-left: 20px;
+                            padding-right: 20px;
+                            spacing: 16px;
+
+                            TelemetryCell {
+                                horizontal-stretch: 1;
+                                label: "Frame rate";
+                                value: AppState.capturing ? AppState.stat-rate : "—";
+                                active: AppState.capturing;
+                            }
+                            Rectangle {
+                                width: 1px;
+                                background: Theme.divider;
+                            }
+                            TelemetryCell {
+                                horizontal-stretch: 1;
+                                label: "Processing";
+                                value: AppState.capturing ? AppState.stat-time : "—";
+                                active: AppState.capturing;
+                            }
+                            Rectangle {
+                                width: 1px;
+                                background: Theme.divider;
+                            }
+                            TelemetryCell {
+                                horizontal-stretch: 1;
+                                label: "Bandwidth";
+                                value: AppState.capturing ? AppState.stat-bandwidth : "—";
+                                active: AppState.capturing;
+                            }
+                            Rectangle {
+                                width: 1px;
+                                background: Theme.divider;
+                            }
+                            TelemetryCell {
+                                horizontal-stretch: 1;
+                                label: "Output";
+                                value: AppState.capturing ? AppState.stat-output : "—";
+                                active: AppState.capturing;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Right: 400px Tabbed Inspector
+            Rectangle {
+                width: 400px;
+                background: Theme.chrome;
+
+                // Left divider
+                Rectangle {
+                    x: 0;
+                    width: 1px;
+                    background: Theme.nav-border;
+                }
+
+                VerticalLayout {
+                    // Segmented tab bar
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 14px;
+                        padding-top: 12px;
+                        padding-bottom: 6px;
+
+                        Rectangle {
+                            height: 34px;
+                            horizontal-stretch: 1;
+                            border-radius: Theme.control-radius;
+                            background: Theme.sunken;
+                            border-width: 1px;
+                            border-color: Theme.card-border;
+
+                            HorizontalLayout {
+                                padding: 3px;
+                                spacing: 2px;
+
+                                InspectorTab {
+                                    label: "Capture";
+                                    selected: root.active-tab == 0;
+                                    clicked => {
+                                        AppState.page = 0;
+                                    }
+                                }
+                                InspectorTab {
+                                    label: "Output";
+                                    selected: root.active-tab == 1;
+                                    clicked => {
+                                        AppState.page = 1;
+                                    }
+                                }
+                                if AppState.output-mode == 1: InspectorTab {
+                                    label: "LEDs";
+                                    selected: root.active-tab == 2;
+                                    clicked => {
+                                        AppState.page = 2;
+                                    }
+                                }
+                                if AppState.output-mode == 1: InspectorTab {
+                                    label: "Color";
+                                    selected: root.active-tab == 3;
+                                    clicked => {
+                                        AppState.page = 3;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Active Inspector content
+                    Rectangle {
+                        vertical-stretch: 1;
+                        if root.active-tab == 0: CapturePanel {
+                            width: parent.width;
+                            height: parent.height;
+                        }
+                        if root.active-tab == 1: OutputPanel {
+                            width: parent.width;
+                            height: parent.height;
+                        }
+                        if root.active-tab == 2 && AppState.output-mode == 1: LedLayoutPanel {
+                            width: parent.width;
+                            height: parent.height;
+                        }
+                        if root.active-tab == 3 && AppState.output-mode == 1: CalibrationPanel {
+                            width: parent.width;
+                            height: parent.height;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // App Settings Modal Overlay
+    if root.settings-open: SettingsOverlay {
+        width: parent.width;
+        height: parent.height;
+        close => {
+            root.settings-open = false;
+        }
+    }
+}

@@ -4,6 +4,8 @@ A lightweight, native Windows screen capture app for ambient lighting, built wit
 
 **WLED Screen Capture** streams ambient lighting **directly to [WLED](https://kno.wled.ge) controllers over DDP** with built-in LED layout mapping and color calibration (no separate server required), and also supports streaming captured frames to a **[Hyperion](https://github.com/hyperion-project/hyperion.ng)** server over FlatBuffers.
 
+![WLED Screen Capture — Live Stage & Capture Inspector](screenshots/capture.png)
+
 ## Features
 
 - **Direct WLED output (DDP):** Computes LED colors locally and streams over UDP port `4048` with automatic device detection, live layout/color editing, and clean state restoration on stop.
@@ -13,6 +15,16 @@ A lightweight, native Windows screen capture app for ambient lighting, built wit
 - **Black bar removal:** Automatically detects and crops letterbox and pillarbox bars with stability filtering to prevent flickering during dark scenes, fades, or subtitles.
 - **Live Stage UI:** Real-time preview bezel with toggleable LED overlay, LED numbering, real-scale aspect ratio, and live telemetry (frame rate, processing time, bandwidth, and output).
 - **Tray & power integration:** Runs quietly in the system tray with options to launch with Windows, start capture on launch, and pause when the workstation is locked or asleep.
+
+## Screenshots
+
+| Output Mode (WLED / Hyperion) | LED Layout & Frame Preview |
+| :---: | :---: |
+| ![Output tab](screenshots/output.png) | ![LED layout tab](screenshots/leds.png) |
+
+| Color Calibration | Application Settings |
+| :---: | :---: |
+| ![Color calibration tab](screenshots/color.png) | ![Application settings](screenshots/settings.png) |
 
 ## Output Modes
 
